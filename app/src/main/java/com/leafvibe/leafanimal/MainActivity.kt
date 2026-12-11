@@ -18,11 +18,49 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
 MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF55834B))){Scaffold(topBar={TopAppBar(title={Column { Text("LeafAnimal"); Text("Animaux du monde", style=MaterialTheme.typography.labelSmall) }})}){p->LazyColumn(Modifier.fillMaxSize().padding(p).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
 item{Text("La biodiversité à découvrir",style=MaterialTheme.typography.headlineSmall);Text("Espèces, habitats, alimentation, comportements et protection de la faune.")}
 item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Découvrir","Favoris","Quiz").forEach{FilterChip(selected=tab==it,onClick={tab=it},label={Text(it)})}}}
-if(tab=="Quiz"){item{val questions=listOf(Triple("Quel groupe comprend les grenouilles ?","Amphibiens",listOf("Reptiles","Amphibiens","Mammifères")),Triple("Quel animal est un mammifère marin ?","Dauphin",listOf("Dauphin","Requin","Pieuvre")),Triple("Quel animal est un pollinisateur ?","Abeille",listOf("Loup","Abeille","Tortue")),Triple("Quel groupe comprend les araignées ?","Arachnides",listOf("Insectes","Arachnides","Crustacés")),Triple("Quel animal est un grand félin ?","Lion",listOf("Lion","Girafe","Hérisson")));var index by remember{mutableStateOf(0)};var score by remember{mutableStateOf(0)};var answer by remember{mutableStateOf("")};Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Quiz biodiversité",style=MaterialTheme.typography.titleLarge);if(index<questions.size){val q=questions[index];Text("Question ${index+1} / ${questions.size}");Text(q.first);q.third.forEach{choice->Row{RadioButton(selected=answer==choice,onClick={answer=choice});Text(choice,Modifier.padding(top=12.dp))}};if(answer.isNotEmpty()){Text(if(answer==q.second)"Bonne réponse !" else "Réponse attendue : ${q.second}");Button(onClick={val total=score+(if(answer==q.second)1 else 0);if(index==questions.lastIndex)prefs.edit().putInt("best_quiz",maxOf(prefs.getInt("best_quiz",0),total)).apply();score=total;answer="";index++}){Text(if(index==questions.lastIndex)"Voir le résultat" else "Question suivante")}}}else{Text("Résultat : $score / ${questions.size}",style=MaterialTheme.typography.headlineSmall);Text("Meilleur score : ${prefs.getInt("best_quiz",0)} / ${questions.size}");Button(onClick={index=0;score=0;answer=""}){Text("Recommencer")}}}}}}
-else{item{OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Rechercher une espèce")},singleLine=true)};item{androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){items(groups){g->FilterChip(selected=group==g,onClick={group=g},label={Text(g)})}}}
+if(tab=="Quiz"){item{QuizPanel("Quiz biodiversité",listOf(QuizQuestion("Quel groupe comprend les grenouilles ?","Amphibiens",listOf("Reptiles","Amphibiens","Mammifères")),QuizQuestion("Quel animal est un mammifère marin ?","Dauphin",listOf("Dauphin","Requin","Pieuvre")),QuizQuestion("Quel animal est un pollinisateur ?","Abeille",listOf("Loup","Abeille","Tortue")),QuizQuestion("Quel groupe comprend les araignées ?","Arachnides",listOf("Insectes","Arachnides","Crustacés")),QuizQuestion("Quel animal est un grand félin ?","Lion",listOf("Lion","Girafe","Hérisson"))),prefs)}}else{item{OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Rechercher une espèce")},singleLine=true)};item{androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){items(groups){g->FilterChip(selected=group==g,onClick={group=g},label={Text(g)})}}}
 val shown=if(tab=="Favoris")filtered.filter{fav.contains(it.name)}else filtered
 if(shown.isEmpty())item{Text("Aucune espèce dans cette sélection. Modifie le filtre ou la recherche.")}
 items(shown){a->ElevatedCard(onClick={chosen=a},modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp)){Column(Modifier.weight(1f)){Text(a.name,style=MaterialTheme.typography.titleMedium);Text(a.group,style=MaterialTheme.typography.labelMedium);Text(a.facts)};TextButton(onClick={fav=if(fav.contains(a.name))fav-a.name else fav+a.name;prefs.edit().putStringSet("favorites",fav).apply()}){Text(if(fav.contains(a.name))"★" else "☆")}}}}
 }
 chosen?.let{a->item{ElevatedCard{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(a.name,style=MaterialTheme.typography.titleLarge);Text(a.group);Text(a.facts);Text("Fiche à enrichir : répartition, habitat, alimentation, reproduction, menaces, statut de conservation, photos et sources.");OutlinedButton(onClick={chosen=null}){Text("Retour")}}}}}
 }}}}
+
+
+private data class QuizQuestion(val prompt:String,val answer:String,val choices:List<String>)
+@Composable
+private fun QuizPanel(title:String,questions:List<QuizQuestion>,prefs:android.content.SharedPreferences){
+ var index by remember{mutableStateOf(0)}
+ var score by remember{mutableStateOf(0)}
+ var selected by remember{mutableStateOf("")}
+ Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Text(title,style=MaterialTheme.typography.titleLarge)
+  if(index<questions.size){
+   val question=questions[index]
+   Text("Question ${index+1} / ${questions.size}")
+   Text(question.prompt)
+   question.choices.forEach{choice->
+    Row{
+     RadioButton(selected=selected==choice,onClick={selected=choice})
+     Text(choice,Modifier.padding(top=12.dp))
+    }
+   }
+   if(selected.isNotEmpty()){
+    Text(if(selected==question.answer)"Bonne réponse !" else "Réponse attendue : ${question.answer}")
+    Button(onClick={
+     val updated=score+(if(selected==question.answer)1 else 0)
+     score=updated
+     prefs.edit().putInt("best_quiz",maxOf(prefs.getInt("best_quiz",0),updated)).apply()
+     selected=""
+     index++
+    }){
+     Text(if(index==questions.lastIndex)"Voir le résultat" else "Question suivante")
+    }
+   }
+  }else{
+   Text("Résultat : $score / ${questions.size}",style=MaterialTheme.typography.headlineSmall)
+   Text("Meilleur score : ${prefs.getInt("best_quiz",0)} / ${questions.size}")
+   Button(onClick={index=0;score=0;selected=""}){Text("Recommencer")}
+  }
+ }
+}
